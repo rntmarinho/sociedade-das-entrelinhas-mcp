@@ -27,7 +27,18 @@ class Discord:
         except httpx.HTTPError:
             raise DiscordError("Falha de comunicação. Não repita automaticamente uma escrita; confira o Discord.") from None
         if response.status_code == 429:
-            raise DiscordError("Limite de requisições do Discord. Aguarde e tente novamente mais tarde.")
+            retry_after = response.headers.get("Retry-After")
+        
+            try:
+                data = response.json()
+                retry_after = data.get("retry_after", retry_after)
+            except (ValueError, AttributeError):
+                pass
+        
+            raise DiscordError(
+                f"Limite de requisições do Discord. "
+                f"Tempo de espera informado: {retry_after or 'indisponível'} segundos."
+            )
         if response.status_code in (401, 403):
             raise DiscordError("Discord recusou a autenticação ou a permissão do bot.")
         if response.status_code == 404:
