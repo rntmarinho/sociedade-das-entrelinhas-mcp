@@ -13,6 +13,14 @@ class BearerGate:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and not (scope["path"] == "/health" and scope["method"] == "GET"):
             headers = [v for k,v in scope["headers"] if k == b"authorization"]
+            import logging
+                logging.getLogger("uvicorn.error").warning(
+                    "AUTH DEBUG: headers=%s, bearer=%s, received_length=%s, expected_length=%s",
+                    len(headers),
+                    bool(headers and headers[0].startswith(b"Bearer ")),
+                    len(headers[0]) if headers else 0,
+                    len(self.key) + 7
+                )
             if len(headers) != 1 or not hmac.compare_digest(headers[0], b"Bearer " + self.key):
                 await JSONResponse({"error":"unauthorized"}, status_code=401,
                                    headers={"WWW-Authenticate":"Bearer","Cache-Control":"no-store"})(scope,receive,send)
