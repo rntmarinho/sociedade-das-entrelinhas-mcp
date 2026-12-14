@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: sociedade-das-entrelinhas-mcp
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -m unittest discover -s tests -v
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: DISCORD_APPLICATION_ID
+        value: "1582112694641893458"
+      - key: DISCORD_GUILD_ID
+        value: "1582103531559714949"
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: AUTH_MODE
+        value: bearer
+      - key: MCP_API_KEY
+        generateValue: true
+      - key: ALLOWED_CHANNEL_IDS
+        value: ""
+      - key: WRITE_CHANNEL_IDS
+        value: ""
+      - key: ENABLE_SEND
+        value: "false"
+      - key: ENABLE_ADMIN
+        value: "false"
