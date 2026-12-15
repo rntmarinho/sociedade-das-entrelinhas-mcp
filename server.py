@@ -9,14 +9,16 @@ from starlette.responses import JSONResponse
 from dotenv import load_dotenv
 from config import Config
 from discord_api import Discord
-from auth import BearerGate, IntrospectionVerifier
+from auth import BearerGate, IntrospectionVerifier, WorkOSVerifier
 
 def build_app(cfg: Config, discord_transport=None, oauth_transport=None):
     discord = Discord(cfg, discord_transport)
     host = urlsplit(cfg.public_url).netloc
     auth_args = {}
-    if cfg.auth_mode == "oauth":
-        auth_args = dict(token_verifier=IntrospectionVerifier(cfg,oauth_transport), auth=AuthSettings(
+    if cfg.auth_mode in {"oauth", "workos"}:
+        verifier = (WorkOSVerifier(cfg, oauth_transport) if cfg.auth_mode == "workos"
+                    else IntrospectionVerifier(cfg, oauth_transport))
+        auth_args = dict(token_verifier=verifier, auth=AuthSettings(
             issuer_url=cfg.oauth_issuer, resource_server_url=cfg.public_url+"/mcp",
             required_scopes=[cfg.oauth_scope]))
     mcp = FastMCP("A Sociedade das Entrelinhas",
@@ -89,6 +91,19 @@ def build_app(cfg: Config, discord_transport=None, oauth_transport=None):
         return await discord.create_event(name,start,end,location,description,confirm)
 
     app = mcp.streamable_http_app()
+    if cfg.auth_mode == "workos":
+        # AnyHttpUrl do SDK acrescenta "/" a emissores sem caminho.
+        # OAuth exige que o issuer divulgado coincida com o do WorkOS.
+        from starlette.routing import Route
+        async def protected_metadata(request):
+            return JSONResponse({"resource": cfg.public_url + "/mcp",
+                "authorization_servers": [cfg.oauth_issuer],
+                "scopes_supported": [cfg.oauth_scope],
+                "bearer_methods_supported": ["header"]})
+        path = "/.well-known/oauth-protected-resource/mcp"
+        app.router.routes[:] = [r for r in app.router.routes if getattr(r, "path", None) != path]
+        app.router.routes.append(Route(path, protected_metadata, methods=["GET"]))
+        app.router.routes.append(Route("/.well-known/oauth-protected-resource", protected_metadata, methods=["GET"]))
     return BearerGate(app,cfg.mcp_key) if cfg.auth_mode == "bearer" else app
 
 def main():

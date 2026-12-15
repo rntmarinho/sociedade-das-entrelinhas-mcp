@@ -56,7 +56,7 @@ class Config:
         if e.get("DISCORD_APPLICATION_ID", APPLICATION_ID) != APPLICATION_ID or e.get("DISCORD_GUILD_ID", GUILD_ID) != GUILD_ID:
             raise ValueError("Este projeto está vinculado exclusivamente ao servidor e bot definidos.")
         mode = e.get("AUTH_MODE", "bearer")
-        if mode not in {"bearer", "oauth"}:
+        if mode not in {"bearer", "oauth", "workos"}:
             raise ValueError("AUTH_MODE inválido.")
         public = (e.get("PUBLIC_URL") or e.get("RENDER_EXTERNAL_URL") or "http://localhost:8000").rstrip("/")
         url = urlsplit(public)
@@ -86,6 +86,18 @@ class Config:
             return cls(**base, mcp_key=key)
         if url.scheme != "https":
             raise ValueError("OAuth exige PUBLIC_URL HTTPS.")
+        if mode == "workos":
+            issuer = https_url(required("OAUTH_ISSUER")).rstrip("/")
+            u = urlsplit(issuer)
+            if u.path or u.port is not None or not u.hostname.endswith(".authkit.app"):
+                raise ValueError("OAUTH_ISSUER deve ser o domínio HTTPS AuthKit, sem caminho.")
+            owner = required("OAUTH_OWNER_SUB")
+            if not re.fullmatch(r"user_[A-Za-z0-9]+", owner):
+                raise ValueError("OAUTH_OWNER_SUB deve ser um ID de usuário WorkOS.")
+            scope = e.get("OAUTH_SCOPE", "discord-mcp").strip()
+            if not re.fullmatch(r"[A-Za-z0-9:._-]+", scope):
+                raise ValueError("OAUTH_SCOPE inválido.")
+            return cls(**base, oauth_issuer=issuer, oauth_owner_sub=owner, oauth_scope=scope)
         return cls(**base, oauth_issuer=https_url(required("OAUTH_ISSUER")),
                    oauth_introspection_url=https_url(required("OAUTH_INTROSPECTION_URL")),
                    oauth_client_id=required("OAUTH_INTROSPECTION_CLIENT_ID"),
