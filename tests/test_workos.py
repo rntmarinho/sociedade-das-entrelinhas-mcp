@@ -86,7 +86,7 @@ class WorkOSHTTPTests(unittest.TestCase):
             self.assertEqual(client.post("/mcp",json=body,headers=headers|{"Authorization":"Bearer "+f.token(sub="user_OTHER")}).status_code,401)
             r=client.post("/mcp",json=body,headers=headers|{"Authorization":"Bearer "+f.token()})
             self.assertEqual(r.status_code,200,r.text)
-            self.assertEqual(len(r.json()["result"]["tools"]),8)
+            self.assertEqual(len(r.json()["result"]["tools"]),16)
     
     def test_invalid_missing_workos_config(self):
         with self.assertRaises(ValueError):

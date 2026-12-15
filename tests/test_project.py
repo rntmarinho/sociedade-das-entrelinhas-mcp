@@ -182,7 +182,7 @@ class MCPTests(unittest.TestCase):
         result=self.rpc("initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1"}})
         self.assertIn("serverInfo",result["result"])
         result=self.rpc("tools/list")
-        self.assertEqual(len(result["result"]["tools"]),8)
+        self.assertEqual(len(result["result"]["tools"]),16)
     def test_call(self):
         r=self.rpc("tools/call",{"name":"get_server_info","arguments":{}})
         self.assertFalse(r["result"]["isError"])

@@ -16,7 +16,7 @@ def ids(value: str) -> frozenset[str]:
     return frozenset(snowflake(item.strip()) for item in value.split(",") if item.strip())
 
 def flag(env, key):
-    value = env.get(key, "false").lower()
+    value = env.get(key, "false").strip().lower()
     if value not in {"true", "false"}:
         raise ValueError(f"{key}: use true ou false.")
     return value == "true"
@@ -38,6 +38,13 @@ class Config:
     allow_send: bool = False
     allow_admin: bool = False
     allowed_category: str = ""
+    allow_channel_admin: bool = False
+    allow_role_admin: bool = False
+    allow_pin: bool = False
+    allow_polls: bool = False
+    admin_channels: frozenset[str] = frozenset()
+    admin_categories: frozenset[str] = frozenset()
+    admin_roles: frozenset[str] = frozenset()
     oauth_issuer: str = ""
     oauth_introspection_url: str = ""
     oauth_client_id: str = ""
@@ -78,7 +85,14 @@ class Config:
             raise ValueError("ADMIN_CATEGORY_ID é obrigatório para criação de canais.")
         base = dict(bot_token=required("DISCORD_BOT_TOKEN"), auth_mode=mode, public_url=public,
                     allowed_channels=read, write_channels=write, allow_send=flag(e,"ENABLE_SEND"),
-                    allow_admin=admin, allowed_category=cat)
+                    allow_admin=admin, allowed_category=cat,
+                    allow_channel_admin=flag(e,"ENABLE_CHANNEL_ADMIN"),
+                    allow_role_admin=flag(e,"ENABLE_ROLE_ADMIN"),
+                    allow_pin=flag(e,"ENABLE_PIN"),
+                    allow_polls=flag(e,"ENABLE_POLLS"),
+                    admin_channels=ids(e.get("ADMIN_CHANNEL_IDS","")),
+                    admin_categories=ids(e.get("ADMIN_CATEGORY_IDS","")),
+                    admin_roles=ids(e.get("ADMIN_ROLE_IDS","")))
         if mode == "bearer":
             key = required("MCP_API_KEY")
             if len(key) < 32:

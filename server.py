@@ -8,11 +8,11 @@ from mcp.types import ToolAnnotations
 from starlette.responses import JSONResponse
 from dotenv import load_dotenv
 from config import Config
-from discord_api import Discord
+from admin_api import DiscordAdmin
 from auth import BearerGate, IntrospectionVerifier, WorkOSVerifier
 
 def build_app(cfg: Config, discord_transport=None, oauth_transport=None):
-    discord = Discord(cfg, discord_transport)
+    discord = DiscordAdmin(cfg, discord_transport)
     host = urlsplit(cfg.public_url).netloc
     auth_args = {}
     if cfg.auth_mode in {"oauth", "workos"}:
@@ -76,11 +76,11 @@ def build_app(cfg: Config, discord_transport=None, oauth_transport=None):
         return await discord.events()
 
     @mcp.tool(annotations=write)
-    async def create_channel(name: str, topic: str="", confirm: bool=False) -> dict:
+    async def create_channel(name: str, topic: str="", confirm: bool=False, category_id: str|None=None) -> dict:
         """Cria canal de texto dentro da categoria administrativa configurada.
         Requer ENABLE_ADMIN e aprovação explícita. Não altera cargos ou permissões."""
         await discord.verify_bot()
-        return await discord.create_channel(name,topic,confirm)
+        return await discord.create_channel(name,topic,confirm,category_id)
 
     @mcp.tool(annotations=write)
     async def create_event(name: str, start: str, end: str, location: str,
@@ -89,6 +89,56 @@ def build_app(cfg: Config, discord_transport=None, oauth_transport=None):
         Requer ENABLE_ADMIN e autorização explícita."""
         await discord.verify_bot()
         return await discord.create_event(name,start,end,location,description,confirm)
+
+    # V2 — mutações sempre dependem de confirmação explícita e flags.
+    @mcp.tool(annotations=write)
+    async def create_category(name: str, confirm: bool=False) -> dict:
+        """Cria categoria. Confirme nome e servidor com a proprietária antes da chamada."""
+        await discord.verify_bot()
+        return await discord.create_category(name,confirm)
+
+    @mcp.tool(annotations=write)
+    async def move_channel(channel_id: str, category_id: str, confirm: bool=False) -> dict:
+        """Move canal autorizado para categoria autorizada, sem pedir sincronização de permissões. Confirme IDs/destino."""
+        await discord.verify_bot()
+        return await discord.move_channel(channel_id,category_id,confirm)
+
+    @mcp.tool(annotations=write)
+    async def edit_channel(channel_id: str, name: str|None=None, topic: str|None=None, confirm: bool=False) -> dict:
+        """Altera somente nome ou tópico de canal autorizado. Confirme os valores exatos."""
+        await discord.verify_bot()
+        return await discord.edit_channel(channel_id,name,topic,confirm)
+
+    @mcp.tool(annotations=write)
+    async def create_voice_channel(name: str, category_id: str, user_limit: int=0, confirm: bool=False) -> dict:
+        """Cria canal de voz na categoria autorizada; 0 = sem limite. Confirme destino, nome e limite."""
+        await discord.verify_bot()
+        return await discord.create_voice_channel(name,category_id,user_limit,confirm)
+
+    @mcp.tool(annotations=write)
+    async def create_role(name: str, color: str="#000000", confirm: bool=False) -> dict:
+        """Cria cargo decorativo sem permissões adicionais. Cor #RRGGBB. Confirme nome/cor."""
+        await discord.verify_bot()
+        return await discord.create_role(name,color,confirm)
+
+    @mcp.tool(annotations=write)
+    async def edit_role(role_id: str, name: str|None=None, color: str|None=None, confirm: bool=False) -> dict:
+        """Altera nome/cor de cargo decorativo explicitamente autorizado; não altera permissões. Confirme os valores."""
+        await discord.verify_bot()
+        return await discord.edit_role(role_id,name,color,confirm)
+
+    @mcp.tool(annotations=write)
+    async def pin_message(channel_id: str, message_id: str, confirm: bool=False) -> dict:
+        """Fixa mensagem existente em canal autorizado. Confirme canal e mensagem com a proprietária."""
+        await discord.verify_bot()
+        return await discord.pin_message(channel_id,message_id,confirm)
+
+    @mcp.tool(annotations=write)
+    async def create_poll(channel_id: str, question: str, answers: list[str], duration_hours: int=24,
+                          multiselect: bool=False, confirm: bool=False) -> dict:
+        """Publica enquete nativa (2–10 opções). Confirme canal, pergunta, opções, duração e seleção múltipla."""
+        await discord.verify_bot()
+        return await discord.create_poll(channel_id,question,answers,duration_hours,multiselect,confirm)
 
     app = mcp.streamable_http_app()
     if cfg.auth_mode == "workos":
